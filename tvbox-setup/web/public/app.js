@@ -4686,9 +4686,12 @@ function renderPlPlist(box, pl) {
 function togglePlist(open = $('.plist').hidden) {
   const box = $('.plist');
   if (open) sysClose();
-  if (open && cur?.pl) {
+  if (open && cur?.pl && box.dataset.mode === 'ep') {
     // 点「选集」进来, 默认永远是「视频选择」并停在正在播的这一部。上次手动切到「选集」tab
     // 只在这次打开期间有效, 关掉再开要回到当前视频, 否则一打开只看到集数、找不到自己在看哪部。
+    // 只重画「选集」这一个面板: 字幕 / 切换源 / 自动跳过也复用 .plist, 它们在调 togglePlist(true)
+    // 之前各自 draw 过并把 mode 设成了 sub / src / skip, 这里再 renderPlist() 会把面板内容整个换成选集
+    // (点「字幕」却打开选集就是这个引起的)。
     if (cur.pl.items.length > 1) cur.pl.tab = 'vid';
     renderPlist();                                     // 删过片 / 换过片: 每次打开都按最新列表重画
   }
