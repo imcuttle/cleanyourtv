@@ -2776,13 +2776,15 @@ function localCms(params, base, srcId) {
     list = snap.items.filter(it => ok.has(it.cat) && (!t || it.cat === t)
       && (!wd || it.name.toLowerCase().includes(wd) || str(it.actor).toLowerCase().includes(wd)));
   }
-  // 按文件大小整库排序 (本地索引就在手上, 不用像远程源那样只排已加载的几页)
+  // 按文件大小 / 更新时间整库排序 (本地索引就在手上, 不用像远程源那样只排已加载的几页)。
+  // 「最近更新」(倒序) 索引落盘时已经是这个顺序, 这里只需要处理正序。
   const by = str(params.by);
   if (!ids.length && (by === 'size' || by === 'size_asc')) {
     const sz = new Map(list.map(it => [it, it.files.reduce((n, f) => n + f.size, 0)]));
     const dir = by === 'size_asc' ? 1 : -1;
     list = [...list].sort((a, b) => dir * (sz.get(a) - sz.get(b)));
   }
+  if (!ids.length && by === 'time_asc') list = [...list].sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
   const pg = Math.max(1, Number(params.pg) || 1);
   const page = ids.length ? list : list.slice((pg - 1) * LOCAL_PAGE, pg * LOCAL_PAGE);
   return { code: 1, msg: '数据列表', page: pg, pagecount: Math.max(1, Math.ceil(list.length / LOCAL_PAGE)), limit: String(LOCAL_PAGE),

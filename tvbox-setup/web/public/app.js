@@ -2420,6 +2420,8 @@ const sortPref = (key, allowed) => ({ get: () => allowed.includes(localStorage[k
 // 桌面: 原生下拉。手机 (≤760px): 同一个 select 藏起来当数据源，露出一个按钮，点开是底部上拉浮窗 (openSortSheet)
 const sortSelect = (id, cur, first, keys, tip) => `<div class="ssort" title="${esc(tip)}"><span>排序</span><select id="${id}"><option value="">${first}</option>${keys.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${SORTS[k][0]}</option>`).join('')}</select><button type="button" class="sbtn" data-for="${id}" aria-haspopup="listbox">${esc(cur ? SORTS[cur][0] : first)}</button></div>`;
 const catSort = sortPref('catSort', ['time', 'time_asc', 'year', 'name', 'size', 'size_asc']);
+// 本地媒体里需要服务端整库排的排序 (其余只排已加载的那些)
+const serverSort = m => /^(size(_asc)?|time_asc)$/.test(m) ? m : '';
 
 // ---------- category grid (infinite scroll) ----------
 async function renderCategory(t, name, siteKey) {
@@ -2429,8 +2431,8 @@ async function renderCategory(t, name, siteKey) {
   const sortKeys = local ? ['time', 'time_asc', 'year', 'name', 'size', 'size_asc'] : ['time', 'time_asc', 'year', 'name'];
   const want = hashParams().get('s') || catSort.get();
   let mode = sortKeys.includes(want) ? want : '';
-  // 按大小是整库排的 (连着分页一起), 只能由服务端排; 其余在本页里排已加载的那些
-  let byParam = local && /^size(_asc)?$/.test(mode) ? mode : '';
+  // 按大小 / 最晚更新 (本地) 是整库排的 (连着分页一起), 只能由服务端排; 其余在本页里排已加载的那些
+  let byParam = local ? serverSort(mode) : '';
   const base = [];                                         // everything loaded so far, in load order
   const order = list => mode ? [...list].sort(SORTS[mode][1]) : list;
   const head = `<div class="page"><div class="pagehead cathead">${BACK_BTN}<h1>${esc(name || '全部')}${other ? ` <span class="role">${esc(other)}</span>` : ''}</h1><button class="small ibs feedgo" data-feed="cat" data-t="${esc(t || '')}" data-name="${esc(name || '全部')}" data-site="${esc(site)}" title="沉浸观看" aria-label="沉浸观看">${IC.feed}</button></div><div class="stool">${sortSelect('cSort', mode, '默认', sortKeys, local ? '按大小是整库排序；其余只对已加载的内容排序' : '只对已加载的内容排序；继续下滑加载的新内容在各自这一批里排序')}</div><div class="grid" id="grid"></div><div id="tail">${spinner}</div></div>`;
@@ -2490,7 +2492,7 @@ async function renderCategory(t, name, siteKey) {
   $('#cSort', view).onchange = e => {
     mode = e.target.value; catSort.set(mode); setQuery({ s: mode });
     const g = $('#grid'); if (!g) return;
-    const by = /^size(_asc)?$/.test(mode) ? mode : '';
+    const by = serverSort(mode);
     if (local && by !== byParam) {
       // 换到 / 换出「按大小」: 排序在服务端, 得从头拉, 只重排已加载的几页没有意义
       byParam = by; gen++; base.length = 0; seen.clear(); pg = 0; count = 1; busy = false;
