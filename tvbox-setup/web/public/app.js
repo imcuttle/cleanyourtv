@@ -2408,6 +2408,7 @@ async function renderPerson(role, name, scopeKey = '') {
 // 只在浏览器里排：CMS 的 list 接口没有统一的排序参数 (实测源站会忽略 by=)，源站默认顺序就是更新时间倒序。
 const SORTS = {
   time: ['最近更新', (a, b) => (b.time || '').localeCompare(a.time || '')],
+  time_asc: ['最晚更新', (a, b) => (!a.time) - (!b.time) || (a.time || '').localeCompare(b.time || '')],   // 没有更新时间的排到最后
   year: ['年份', (a, b) => (parseInt(b.year) || 0) - (parseInt(a.year) || 0) || (b.time || '').localeCompare(a.time || '')],
   quality: ['画质', (a, b) => (Q_RANK[b.quality] ?? -1) - (Q_RANK[a.quality] ?? -1)],
   name: ['名称', (a, b) => (a.name || '').localeCompare(b.name || '', 'zh')],
@@ -2418,14 +2419,14 @@ const SORTS = {
 const sortPref = (key, allowed) => ({ get: () => allowed.includes(localStorage[key]) ? localStorage[key] : '', set(v) { localStorage[key] = v; } });
 // 桌面: 原生下拉。手机 (≤760px): 同一个 select 藏起来当数据源，露出一个按钮，点开是底部上拉浮窗 (openSortSheet)
 const sortSelect = (id, cur, first, keys, tip) => `<div class="ssort" title="${esc(tip)}"><span>排序</span><select id="${id}"><option value="">${first}</option>${keys.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${SORTS[k][0]}</option>`).join('')}</select><button type="button" class="sbtn" data-for="${id}" aria-haspopup="listbox">${esc(cur ? SORTS[cur][0] : first)}</button></div>`;
-const catSort = sortPref('catSort', ['time', 'year', 'name', 'size', 'size_asc']);
+const catSort = sortPref('catSort', ['time', 'time_asc', 'year', 'name', 'size', 'size_asc']);
 
 // ---------- category grid (infinite scroll) ----------
 async function renderCategory(t, name, siteKey) {
   const site = state.sites.some(x => x.key === siteKey) ? siteKey : state.site;
   const other = site !== state.site ? state.sites.find(x => x.key === site)?.name : '';
   const local = isLocalKey(site);
-  const sortKeys = local ? ['time', 'year', 'name', 'size', 'size_asc'] : ['time', 'year', 'name'];
+  const sortKeys = local ? ['time', 'time_asc', 'year', 'name', 'size', 'size_asc'] : ['time', 'time_asc', 'year', 'name'];
   const want = hashParams().get('s') || catSort.get();
   let mode = sortKeys.includes(want) ? want : '';
   // 按大小是整库排的 (连着分页一起), 只能由服务端排; 其余在本页里排已加载的那些
@@ -2652,8 +2653,8 @@ async function renderSearch(q, scopeKey = '') {
     const sites = [...new Set(g.srcs.map(x => names[x.site] || x.siteName))];
     return sites.length > 1 ? `${sites.length} 个源` : sites[0];
   };
-  const urlSort = hp.get('s'), prefSort = sortPref('searchSort', ['time', 'year', 'quality', 'name']);
-  let sortMode = ['time', 'year', 'quality', 'name'].includes(urlSort) ? urlSort : prefSort.get();
+  const urlSort = hp.get('s'), prefSort = sortPref('searchSort', ['time', 'time_asc', 'year', 'quality', 'name']);
+  let sortMode = ['time', 'time_asc', 'year', 'quality', 'name'].includes(urlSort) ? urlSort : prefSort.get();
   let merge = hp.has('m') ? hp.get('m') !== '0' : searchMerge.on();
   const cards = () => {
     let groups = merge ? mergeDupes(res) : res.map(it => ({ main: it, srcs: [it] }));
@@ -2672,7 +2673,7 @@ async function renderSearch(q, scopeKey = '') {
   const emptyMsg = () => `<div class="empty">${scoped ? `「${esc(scoped.name)}」${cats.length ? '的这几个分类' : ''}里没有匹配的影片。` : '没有影片匹配，换个关键词（片名、演员或导演）。'}${scoped && cats.length ? ' <a href="#" id="sNoCat"><u>不限分类再搜</u></a>' : ''}${scoped ? ' <a href="#" id="sAll"><u>改成在全部源里搜</u></a>' : ''}</div>`;
   const head = () => `<div class="pagehead"><h1>“${esc(q)}”</h1>${res.length ? `<button class="small ibs feedgo" data-feed="search" data-q="${esc(q)}" data-scope="${esc(scoped ? scoped.key : '')}" title="沉浸观看" aria-label="沉浸观看">${IC.feed}</button>` : ''}</div>`;
   view.innerHTML = `<div class="page">${searchPill(q)}<div id="sHead">${head()}</div>
-    ${toolbarHtml({ scoped, curName, cats, merge, status: status(first.shown), sortHtml: sortSelect('sSort', sortMode, '相关性', ['time', 'year', 'quality', 'name'], '换个顺序看搜索结果') })}
+    ${toolbarHtml({ scoped, curName, cats, merge, status: status(first.shown), sortHtml: sortSelect('sSort', sortMode, '相关性', ['time', 'time_asc', 'year', 'quality', 'name'], '换个顺序看搜索结果') })}
     <div id="sBody">${res.length ? `<div class="grid" id="sGrid">${first.html}</div>` : emptyMsg()}</div>
     <div id="sPeople">${peopleHtml()}</div></div>`;
   function peopleHtml() {
